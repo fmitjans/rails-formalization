@@ -123,9 +123,24 @@ def writtenConversation : List Content := [
           (multilineChainedCall
             (functionCall "policy_scope" [unspecified "current_company.written_conversations"])
             [functionCall "includes" [unspecified "last_transcript: { transcript_playbooks: :crm_integration_logs }"],
+             functionCall "preload" [unspecified "phone_numbers: :contact, social_networks: :contact, email_addresses: :contact"],
              functionCall "find_by" [unspecified "id: params[:id]"]]),
         expressionStatement
           (unlessConditional (unspecified "head :not_found") (identifier ⟨"@written_conversation.present?"⟩))
+      ],
+      methodDefinition "set_transcript" [
+        assignment ⟨"@transcript"⟩
+          (chainedCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"last_transcript"⟩])
+      ],
+      methodDefinition "set_messages" [
+        assignment ⟨"@messages"⟩
+          (multilineChainedCall
+            (chainedCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"messages_reverse"⟩])
+            [functionCall "preload" [unspecified ":from"],
+             functionCall "page" [unspecified "params[:page]"],
+             functionCall "per" [unspecified "params[:per] || 20"]]),
+        assignment ⟨"@total_messages"⟩
+          (chainedCall (identifier ⟨"@messages"⟩) [identifier ⟨"total_count"⟩])
       ]
     ])
   )
