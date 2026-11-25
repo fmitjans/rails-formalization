@@ -69,16 +69,16 @@ instance : Comparable Controller where
   obligations | .mk name content => wrapperObligations s!"class {name}Controller < ApplicationController" content
 
 example : Code.obligations (.assignment ⟨"@written_conversation"⟩
-             (.multilineChainedCall
+             (.multilineChainedMethodCall
                (.functionCall "policy_scope" [.unspecified "current_company.written_conversations"])
                [.functionCall "includes" [.unspecified "last_transcript: { transcript_playbooks: :crm_integration_logs }"]]))
          = ["@written_conversation = policy_scope(current_company.written_conversations)",
             ".includes(last_transcript: { transcript_playbooks: :crm_integration_logs })"] := by native_decide
 
 -- A single-line chain, e.g. `current_company.users.active.where(id: ids).limit(10)`,
--- uses `chainedCall` instead and stays one line through `obligations`.
+-- uses `chainedMethodCall` instead and stays one line through `obligations`.
 example : Code.obligations (.assignment ⟨"@matching_users"⟩
-             (.chainedCall
+             (.chainedMethodCall
                (.identifier ⟨"current_company.users.active"⟩)
                [.functionCall "where" [.unspecified "id: ids"], .functionCall "limit" [.unspecified "10"]]))
          = ["@matching_users = current_company.users.active.where(id: ids).limit(10)"] := by native_decide
@@ -120,7 +120,7 @@ def writtenConversation : List Content := [
       privateKeyword,
       methodDefinition "set_written_conversation" [
         assignment ⟨"@written_conversation"⟩
-          (multilineChainedCall
+          (multilineChainedMethodCall
             (functionCall "policy_scope" [unspecified "current_company.written_conversations"])
             [functionCall "includes" [unspecified "last_transcript: { transcript_playbooks: :crm_integration_logs }"],
              functionCall "preload" [unspecified "phone_numbers: :contact, social_networks: :contact, email_addresses: :contact"],
@@ -130,17 +130,17 @@ def writtenConversation : List Content := [
       ],
       methodDefinition "set_transcript" [
         assignment ⟨"@transcript"⟩
-          (chainedCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"last_transcript"⟩])
+          (chainedMethodCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"last_transcript"⟩])
       ],
       methodDefinition "set_messages" [
         assignment ⟨"@messages"⟩
-          (multilineChainedCall
-            (chainedCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"messages_reverse"⟩])
+          (multilineChainedMethodCall
+            (chainedMethodCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"messages_reverse"⟩])
             [functionCall "preload" [unspecified ":from"],
              functionCall "page" [unspecified "params[:page]"],
              functionCall "per" [unspecified "params[:per] || 20"]]),
         assignment ⟨"@total_messages"⟩
-          (chainedCall (identifier ⟨"@messages"⟩) [identifier ⟨"total_count"⟩])
+          (chainedMethodCall (identifier ⟨"@messages"⟩) [identifier ⟨"total_count"⟩])
       ]
     ])
   )
