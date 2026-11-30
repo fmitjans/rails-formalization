@@ -12,6 +12,7 @@ inductive Code where
   | privateKeyword
   | assignment (id : Identifier) (value : Expression)
   | expressionStatement (expr : Expression)
+  | returnStatement (returned : Expression)
 
 inductive Controller where
   | mk (name : String) (content : List Code) : Controller
@@ -61,6 +62,10 @@ def Code.obligations : Code → List String
     | [] => []
     | first :: rest => s!"{id.name} = {first}" :: rest
   | .expressionStatement expr => Comparable.obligations expr
+  | .returnStatement returned =>
+    match Comparable.obligations returned with
+    | [] => []
+    | first :: rest => s!"return {first}" :: rest
 
 instance : Comparable Code where
   obligations := Code.obligations

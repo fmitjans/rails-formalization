@@ -7,6 +7,7 @@ structure Identifier where
   name : String
 
 inductive Expression where
+  | nil : Expression
   | functionCall (called : String) (arguments : List Expression) : Expression
   | fromDB (query : String) : Expression
   | unspecified (literal : String) : Expression
@@ -19,6 +20,7 @@ inductive Expression where
 open Expression
 
 def Expression.toString : Expression → String
+  | nil => "nil"
   | functionCall called arguments => s!"{called}({", ".intercalate (arguments.map Expression.toString)})"
   | fromDB query => query
   | unspecified literal => literal
