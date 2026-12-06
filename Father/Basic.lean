@@ -4,10 +4,8 @@ import Father.Expression
 inductive Code where
   | frozenStringDeclaration
   | includeStatement : String → Code
-  | before_action
-    (callbacks : List String)
-    (onlyOn : List String)
-    (customCall : Option String)
+  | before_action_method (name : String) (onlyOn : List String)
+  | before_action_block (onlyOn : List String) (body : List Code)
   | methodDefinition (name : String) (body : List Code)
   | privateKeyword
   | assignment (id : Identifier) (value : Expression)
@@ -28,25 +26,19 @@ structure Module extends Content where
 
 def String.toSymbol (name : String) := ":" ++ name
 
-def before_actionComparable (callbacks : List String)
-    (onlyOn : List String)
-    (customCall : Option String) :=
-    let callBacksString := callbacks.map (·.toSymbol) |> ", ".intercalate
+def before_actionHeader (onlyOn : List String) (callbackName : String) :=
     let onlyOnString := s!"only: %i[{" ".intercalate onlyOn}]"
-    let argumentString := [callBacksString, onlyOnString].filter (not ·.isEmpty) |> ", ".intercalate
-    customCall.elim
-      s!"before_action {argumentString}"
-      fun call => s!"before_action({argumentString}) \{ {call} }"
+    let argumentString := [callbackName, onlyOnString].filter (not ·.isEmpty) |> ", ".intercalate
+    s!"before_action {argumentString}"
 
--- #eval ",".intercalate ["3", "4"]
-example : before_actionComparable ["set_written_conversation"] ["show", "messages"] none
+example : before_actionHeader ["show", "messages"] "set_written_conversation".toSymbol
        = "before_action :set_written_conversation, only: %i[show messages]" := by decide
-example : before_actionComparable ["set_transcript"] ["show"] none
+example : before_actionHeader ["show"] "set_transcript".toSymbol
        = "before_action :set_transcript, only: %i[show]" := by decide
-example : before_actionComparable ["set_messages"] ["messages"] none
+example : before_actionHeader ["messages"] "set_messages".toSymbol
        = "before_action :set_messages, only: %i[messages]" := by decide
-example : before_actionComparable [] ["show"] "load_conversation_opportunity(@written_conversation)"
-       = "before_action(only: %i[show]) { load_conversation_opportunity(@written_conversation) }" := by decide
+example : before_actionHeader ["show"] ""
+       = "before_action only: %i[show]" := by decide
 
 def wrapperObligations [Comparable α] (header : String) (content : List α) : List String :=
   [header] ++ content.flatMap Comparable.obligations ++ ["end"]
@@ -54,7 +46,10 @@ def wrapperObligations [Comparable α] (header : String) (content : List α) : L
 def Code.obligations : Code → List String
   | .frozenStringDeclaration => ["# frozen_string_literal: true"]
   | .includeStatement included => [s!"include {included}"]
-  | .before_action callbacks onlyOn customCall => [before_actionComparable callbacks onlyOn customCall]
+  | .before_action_method name onlyOn => [before_actionHeader onlyOn name.toSymbol]
+  | .before_action_block onlyOn body =>
+    let onlyOnString := s!"only: %i[{" ".intercalate onlyOn}]"
+    [s!"before_action({onlyOnString}) \{ {"; ".intercalate (body.flatMap Code.obligations)} }"]
   | .methodDefinition name body => [s!"def {name}"] ++ body.flatMap Code.obligations ++ ["end"]
   | .privateKeyword => ["private"]
   | .assignment id value =>
@@ -110,10 +105,12 @@ def writtenConversation : List Content := [
   .ofModule ( .mk2 "Api"
     (Controller.mk "WrittenConversations" [
       includeStatement "LoadsConversationOpportunity",
-      before_action ["set_written_conversation"] ["show", "messages"] none,
-      before_action ["set_transcript"] ["show"] none,
-      before_action ["set_messages"] ["messages"] none,
-      before_action [] ["show"] (some "load_conversation_opportunity(@written_conversation)"),
+      before_action_method "set_written_conversation" ["show", "messages"],
+      before_action_method "set_transcript" ["show"],
+      before_action_method "set_messages" ["messages"],
+      before_action_block ["show"] [
+        expressionStatement (functionCall "load_conversation_opportunity" [unspecified "@written_conversation"])
+      ],
       methodDefinition "show" [
         expressionStatement (functionCall "authorize" [unspecified "@written_conversation"]),
         expressionStatement (functionCall "respond_with" [unspecified "@written_conversation"])
