@@ -100,50 +100,50 @@ def Content.ofModule (module : Module) : Content :=
 open Code
 open Expression
 
+def writtenConversationsControllerBody : List Code := [
+  includeStatement "LoadsConversationOpportunity",
+  before_action_method "set_written_conversation" ["show", "messages"],
+  before_action_method "set_transcript" ["show"],
+  before_action_method "set_messages" ["messages"],
+  before_action_block ["show"] [
+    expressionStatement (functionCall "load_conversation_opportunity" [unspecified "@written_conversation"])
+  ],
+  methodDefinition "show" [
+    expressionStatement (functionCall "authorize" [unspecified "@written_conversation"]),
+    expressionStatement (functionCall "respond_with" [unspecified "@written_conversation"])
+  ],
+  methodDefinition "messages" [
+    expressionStatement (functionCall "authorize" [unspecified "@written_conversation"]),
+    expressionStatement (functionCall "respond_with" [unspecified "@messages"])
+  ],
+  privateKeyword,
+  methodDefinition "set_written_conversation" [
+    assignment ⟨"@written_conversation"⟩
+      (multilineChainedMethodCall
+        (functionCall "policy_scope" [unspecified "current_company.written_conversations"])
+        [functionCall "includes" [unspecified "last_transcript: { transcript_playbooks: :crm_integration_logs }"],
+         functionCall "preload" [unspecified "phone_numbers: :contact, social_networks: :contact, email_addresses: :contact"],
+         functionCall "find_by" [unspecified "id: params[:id]"]]),
+    expressionStatement
+      (unlessConditional (unspecified "head :not_found") (identifier ⟨"@written_conversation.present?"⟩))
+  ],
+  methodDefinition "set_transcript" [
+    assignment ⟨"@transcript"⟩
+      (chainedMethodCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"last_transcript"⟩])
+  ],
+  methodDefinition "set_messages" [
+    assignment ⟨"@messages"⟩
+      (multilineChainedMethodCall
+        (chainedMethodCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"messages_reverse"⟩])
+        [functionCall "preload" [unspecified ":from"],
+         functionCall "page" [unspecified "params[:page]"],
+         functionCall "per" [unspecified "params[:per] || 20"]]),
+    assignment ⟨"@total_messages"⟩
+      (chainedMethodCall (identifier ⟨"@messages"⟩) [identifier ⟨"total_count"⟩])
+  ]
+]
+
 def writtenConversation : List Content := [
   .ofCode [frozenStringDeclaration],
-  .ofModule ( .mk2 "Api"
-    (Controller.mk "WrittenConversations" [
-      includeStatement "LoadsConversationOpportunity",
-      before_action_method "set_written_conversation" ["show", "messages"],
-      before_action_method "set_transcript" ["show"],
-      before_action_method "set_messages" ["messages"],
-      before_action_block ["show"] [
-        expressionStatement (functionCall "load_conversation_opportunity" [unspecified "@written_conversation"])
-      ],
-      methodDefinition "show" [
-        expressionStatement (functionCall "authorize" [unspecified "@written_conversation"]),
-        expressionStatement (functionCall "respond_with" [unspecified "@written_conversation"])
-      ],
-      methodDefinition "messages" [
-        expressionStatement (functionCall "authorize" [unspecified "@written_conversation"]),
-        expressionStatement (functionCall "respond_with" [unspecified "@messages"])
-      ],
-      privateKeyword,
-      methodDefinition "set_written_conversation" [
-        assignment ⟨"@written_conversation"⟩
-          (multilineChainedMethodCall
-            (functionCall "policy_scope" [unspecified "current_company.written_conversations"])
-            [functionCall "includes" [unspecified "last_transcript: { transcript_playbooks: :crm_integration_logs }"],
-             functionCall "preload" [unspecified "phone_numbers: :contact, social_networks: :contact, email_addresses: :contact"],
-             functionCall "find_by" [unspecified "id: params[:id]"]]),
-        expressionStatement
-          (unlessConditional (unspecified "head :not_found") (identifier ⟨"@written_conversation.present?"⟩))
-      ],
-      methodDefinition "set_transcript" [
-        assignment ⟨"@transcript"⟩
-          (chainedMethodCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"last_transcript"⟩])
-      ],
-      methodDefinition "set_messages" [
-        assignment ⟨"@messages"⟩
-          (multilineChainedMethodCall
-            (chainedMethodCall (identifier ⟨"@written_conversation"⟩) [identifier ⟨"messages_reverse"⟩])
-            [functionCall "preload" [unspecified ":from"],
-             functionCall "page" [unspecified "params[:page]"],
-             functionCall "per" [unspecified "params[:per] || 20"]]),
-        assignment ⟨"@total_messages"⟩
-          (chainedMethodCall (identifier ⟨"@messages"⟩) [identifier ⟨"total_count"⟩])
-      ]
-    ])
-  )
+  .ofModule ( .mk2 "Api" (Controller.mk "WrittenConversations" writtenConversationsControllerBody))
 ]
